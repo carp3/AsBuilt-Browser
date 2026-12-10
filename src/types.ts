@@ -1,76 +1,78 @@
-export interface Code {
-  CODE: string[];
+/** Raw shape produced by the shared XML parser (see lib/asbuilt.ts). */
+export interface RawVehicle {
+  VIN?: string;
+  '@_VIN'?: string;
+  NODEID?: Array<string | Record<string, unknown>>;
+  ERROR?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
 }
 
-export interface Data {
-  '@_LABEL': string;
-  CODE: string[];
-}
-
-export interface Module {
-  '@_LABEL': string;
-  '@_NODEID': string;
-  '@_CODE1'?: string;
-  '@_CODE2'?: string;
-  '@_CODE3'?: string;
-  '@_FCODE'?: string;
-  DATA: Array<{
-    '@_LABEL': string;
-    CODE: string[];
-  }>;
-  [key: string]: any;
-}
-
-export interface VehicleData {
-  DATA: Code;
-}
-
-export interface Vehicle {
-  VIN: string;
-  VEHICLE_DATA: VehicleData;
-  PCM_MODULE: Module;
-  BCE_MODULE: Module;
-  NODEID: Node[];
-  [key: string]: any;
-}
-
-export interface AsBuiltData {
+export interface ParsedAsBuilt {
   AS_BUILT_DATA: {
-    VEHICLE: {
-      VIN: string;
-      NODEID: string;
-      ERROR?: Array<{
-        '@_CODE': string;
-        '@_DESC': string;
-      }>;
-      [key: string]: any;
-    };
+    VEHICLE: RawVehicle;
   };
-  VEHICLE: {
-    [key: string]: any;
-  };
-  NODEID: string;
-  errors?: Array<{
-    '@_CODE': string;
-    '@_DESC': string;
-  }>;
 }
 
-export interface ComparisonResult {
+/** One <DATA> block: a label and its codes, exactly as written in the file. */
+export interface DataBlock {
   label: string;
-  nodeId: string;
-  codes1: string[];
-  codes2: string[];
-  ori2: any[];
-  differences: number[][];
+  codes: string[];
 }
 
-export interface NodeComparisonResult {
+/** Blocks grouped by module (e.g. "7D0" for BCE blocks, "PCM" for PCM_MODULE). */
+export interface ModuleGroup {
+  id: string;
+  name: string;
+  blocks: DataBlock[];
+}
+
+/** One <NODEID> entry: the module address and its identification codes (F113, F188, ...). */
+export interface NodeInfo {
+  id: string;
+  codes: Record<string, string>;
+}
+
+export interface AsBuiltError {
+  code: string;
+  message: string;
+}
+
+export type BlockStatus = 'same' | 'different' | 'only1' | 'only2';
+
+export interface BlockComparison {
   label: string;
-  nodeId: string;
-  value1: string;
-  value2: string;
-  partNumber1: string;
-  partNumber2: string;
-  difference: string;
+  codes1: string[] | null;
+  codes2: string[] | null;
+  /** Per code index, the character positions that differ. */
+  diffs: number[][];
+  status: BlockStatus;
+}
+
+export interface ModuleComparison {
+  id: string;
+  name: string;
+  blocks: BlockComparison[];
+  differenceCount: number;
+  partNumber1: string | null;
+  partNumber2: string | null;
+}
+
+export interface NodeCodeChange {
+  code: string;
+  value1: string | null;
+  value2: string | null;
+}
+
+export interface NodeComparison {
+  id: string;
+  name: string;
+  status: 'only1' | 'only2' | 'changed';
+  changes: NodeCodeChange[];
+}
+
+export interface ComparisonReport {
+  vin1: string;
+  vin2: string;
+  modules: ModuleComparison[];
+  nodes: NodeComparison[];
 }
