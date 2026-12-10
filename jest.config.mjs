@@ -5,6 +5,8 @@ export default {
   moduleNameMapper: {
     '\\.(css|less|scss|sass)$': 'identity-obj-proxy',
     '^(\\.{1,2}/.*)\\.js$': '$1',
+    '^@/(.*)$': '<rootDir>/src/$1',
+    '^@mui/icons-material/.*$': '<rootDir>/src/test/iconStub.tsx',
   },
   transform: {
     '^.+\\.(ts|tsx)$': ['ts-jest', {

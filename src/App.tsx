@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Box, Container, Typography, Paper, Button, Link, Tabs, Tab } from '@mui/material';
 import GitHubIcon from '@mui/icons-material/GitHub';
-import { XMLParser } from 'fast-xml-parser';
 import { AsBuiltViewer } from './components/AsBuiltViewer';
 import { AsBuiltComparer } from './components/AsBuiltComparer';
 import { ChecksumCalculator } from './components/ChecksumCalculator';
-import { AsBuiltData } from './types';
+import { parseAsBuilt, readFileText } from './lib/asbuilt';
+import { ParsedAsBuilt } from './types';
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -24,18 +24,21 @@ function TabPanel(props: TabPanelProps) {
       aria-labelledby={`simple-tab-${index}`}
       {...other}
     >
-      {value === index && <Box sx={{ p: 3 }}>{children}</Box>}
+      {/* Kept mounted while hidden so each tab keeps its state when switching tabs. */}
+      <Box sx={{ p: 3 }}>{children}</Box>
     </div>
   );
 }
 
 function App() {
   const [tabValue, setTabValue] = useState(0);
-  const [asBuiltData, setAsBuiltData] = useState<AsBuiltData | null>(null);
+  const [asBuiltData, setAsBuiltData] = useState<ParsedAsBuilt | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    // Reset so that choosing the same file again still fires onChange.
+    event.target.value = '';
     if (!file) return;
 
     // Check if file has .ab extension
@@ -44,33 +47,15 @@ function App() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = e => {
-      try {
-        const text = e.target?.result as string;
-        const parser = new XMLParser({
-          ignoreAttributes: false,
-          attributeNamePrefix: '@_',
-          numberParseOptions: {
-            hex: false,
-            leadingZeros: false,
-          },
-          preserveOrder: false,
-          textNodeName: '#text',
-        });
-        const result = parser.parse(text);
-        console.log('Parsed AsBuilt data:', result);
-        setAsBuiltData(result);
+    readFileText(file)
+      .then(text => {
+        setAsBuiltData(parseAsBuilt(text));
         setError(null);
-      } catch (err) {
-        console.error('Error parsing AsBuilt file:', err);
-        setError('Error parsing AsBuilt file. Please check the file format.');
-      }
-    };
-    reader.onerror = () => {
-      setError('Error reading file');
-    };
-    reader.readAsText(file);
+      })
+      .catch(err => {
+        setAsBuiltData(null);
+        setError(`Error reading AsBuilt file: ${err instanceof Error ? err.message : String(err)}`);
+      });
   };
 
   const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
